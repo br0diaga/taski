@@ -1,0 +1,42 @@
+services:
+  db:
+    image: postgres:16
+    env_file: .env
+    volumes:
+      - pg_data_16:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  backend:
+    build: ./backend/
+    env_file: .env
+    environment:
+      STATIC_ROOT: /static/static
+    volumes:
+      - static:/static
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  frontend:
+    build: ./frontend/
+    volumes:
+      - static:/static
+  gateway:
+    build: ./nginx/
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-9080}:80"
+    volumes:
+      - static:/static:ro
+    depends_on:
+      backend:
+        condition: service_started
+      frontend:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  pg_data_16:
+  static:
